@@ -22,7 +22,7 @@ class TestAesLite(unittest.TestCase):
             )
             self.assertEqual(
                 aes_lite.build_command("opencode", prompt, "/work"),
-                ["opencode", "run", "--model", "deepseek/deepseek-v4-pro", "--dir", "/work", prompt],
+                ["opencode", "run", "--model", "opencode-go/deepseek-v4.1-flash", "--dir", "/work", prompt],
             )
             self.assertEqual(
                 aes_lite.build_command("pi", prompt, "/work"),
@@ -31,9 +31,9 @@ class TestAesLite(unittest.TestCase):
                     "-p",
                     "--no-session",
                     "--provider",
-                    "deepseek",
+                    "opencode-go",
                     "--model",
-                    "deepseek-v4-pro",
+                    "deepseek-v4.1-flash",
                     "--",
                     prompt,
                 ],
@@ -45,9 +45,9 @@ class TestAesLite(unittest.TestCase):
                     "-p",
                     "--no-session",
                     "--provider",
-                    "deepseek",
+                    "opencode-go",
                     "--model",
-                    "deepseek-v4-pro",
+                    "deepseek-v4.1-flash",
                     "--tools",
                     "read,grep,find,ls",
                     "--",
@@ -58,7 +58,7 @@ class TestAesLite(unittest.TestCase):
         with patch.dict(os.environ, {"AES_LITE_MODEL": "deepseek-reasoner"}, clear=True):
             self.assertEqual(
                 aes_lite.build_command("opencode", prompt, "/work"),
-                ["opencode", "run", "--model", "deepseek/deepseek-reasoner", "--dir", "/work", prompt],
+                ["opencode", "run", "--model", "opencode-go/deepseek-reasoner", "--dir", "/work", prompt],
             )
             self.assertEqual(
                 aes_lite.build_command("pi", prompt, "/work", read_only=True),
@@ -67,7 +67,7 @@ class TestAesLite(unittest.TestCase):
                     "-p",
                     "--no-session",
                     "--provider",
-                    "deepseek",
+                    "opencode-go",
                     "--model",
                     "deepseek-reasoner",
                     "--tools",
@@ -144,7 +144,7 @@ class TestAesLite(unittest.TestCase):
                     rc = aes_lite.main(["review", "check diff", "--dir", tmpdir])
                 self.assertEqual(rc, 0)
                 cmd = mock_run.call_args[0][0]
-                self.assertEqual(cmd[:5], ["opencode", "run", "--model", f"deepseek/{aes_lite.get_model()}", "--dir"])
+                self.assertEqual(cmd[:5], ["opencode", "run", "--model", f"opencode-go/{aes_lite.get_model()}", "--dir"])
                 self.assertIn("Do not edit files.", cmd[6])
 
             # Review uses pi with --tools read,grep,find,ls when pi is present
@@ -188,12 +188,12 @@ class TestAesLite(unittest.TestCase):
                     rc = aes_lite.main(["decide", "--mode", "debate", "Use SQLite?", "--dir", tmpdir])
                 self.assertEqual(rc, 3)
 
-            recorded_calls: list[tuple[str, str]] = []
+            recorded_calls: list[tuple[str, str, list[str]]] = []
 
             def fake_run(cmd, **kwargs):
                 agent = cmd[0]
                 prompt = cmd[-1][3:] if agent == "agy" else cmd[-1]
-                recorded_calls.append((agent, prompt))
+                recorded_calls.append((agent, prompt, cmd))
                 round_num = "2" if "Round 1 perspectives" in prompt else "1"
                 return subprocess.CompletedProcess(
                     args=cmd,
@@ -223,9 +223,17 @@ class TestAesLite(unittest.TestCase):
             self.assertEqual(set(meta.keys()), {"A", "B", "C"})
             self.assertEqual(set(meta.values()), {"opencode", "pi", "agy"})
 
-            # 3 agents * 2 rounds = 6 invocations
+            # 3 agents * 2 rounds = 6 invocations; pi must run read-only in both rounds
             self.assertEqual(len(recorded_calls), 6)
-            round2_calls = recorded_calls[3:]
+            pi_calls = [cmd for agent, _, cmd in recorded_calls if agent == "pi"]
+            self.assertEqual(len(pi_calls), 2)
+            for pi_cmd in pi_calls:
+                self.assertIn("--tools", pi_cmd)
+                tools_idx = pi_cmd.index("--tools")
+                self.assertEqual(pi_cmd[tools_idx + 1], "read,grep,find,ls")
+                self.assertEqual(pi_cmd[tools_idx + 2], "--")
+
+            round2_calls = [(agent, prompt) for agent, prompt, _ in recorded_calls[3:]]
             agent_name_re = re.compile(r"\b(agy|opencode|pi)\b", re.IGNORECASE)
 
             for agent, prompt in round2_calls:
@@ -245,9 +253,9 @@ class TestAesLite(unittest.TestCase):
                     content = f.read_text(encoding="utf-8")
                     self.assertIsNone(agent_name_re.search(content), f"Agent name leaked in {f}")
 
-    def test_doctor_never_prints_deepseek_api_key(self):
+    def test_doctor_never_prints_opencode_api_key(self):
         sentinel = "sk-SENTINEL-DO-NOT-PRINT-12345"
-        with patch.dict(os.environ, {"DEEPSEEK_API_KEY": sentinel, "AES_LITE_MODEL": "deepseek-custom"}, clear=True), patch(
+        with patch.dict(os.environ, {"OPENCODE_API_KEY": sentinel, "AES_LITE_MODEL": "deepseek-custom"}, clear=True), patch(
             "shutil.which", side_effect=lambda n: "/usr/local/bin/pi" if n == "pi" else None
         ):
             buf = io.StringIO()
@@ -256,7 +264,8 @@ class TestAesLite(unittest.TestCase):
             self.assertEqual(rc, 0)
             output = buf.getvalue()
             self.assertNotIn(sentinel, output)
-            self.assertIn("DEEPSEEK_API_KEY: set", output)
+            self.assertIn("OPENCODE_API_KEY (for pi): set", output)
+            self.assertNotIn("DEEPSEEK_API_KEY", output)
             self.assertIn("pi: found (/usr/local/bin/pi)", output)
             self.assertIn("agy: missing", output)
             self.assertIn("opencode: missing", output)

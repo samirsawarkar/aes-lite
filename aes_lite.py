@@ -15,7 +15,7 @@ from pathlib import Path
 
 WORKERS = ("agy", "opencode", "pi")
 DECIDE_PANEL_ORDER = ("opencode", "pi", "agy")
-DEFAULT_MODEL = "deepseek-v4-pro"
+DEFAULT_MODEL = "deepseek-v4.1-flash"
 NO_WORKER_MSG = "No worker found: the CTO does the work itself."
 DECIDE_MODES = {
     "idea": (1, "give 3 ranked options, one line each with the main trade-off"),
@@ -60,9 +60,9 @@ def build_command(
     if agent == "agy":
         return ["agy", "--dangerously-skip-permissions", f"--add-dir={target_dir}", f"-p={prompt}"]
     if agent == "opencode":
-        return ["opencode", "run", "--model", f"deepseek/{model}", "--dir", target_dir, prompt]
+        return ["opencode", "run", "--model", f"opencode-go/{model}", "--dir", target_dir, prompt]
     if agent == "pi":
-        cmd = ["pi", "-p", "--no-session", "--provider", "deepseek", "--model", model]
+        cmd = ["pi", "-p", "--no-session", "--provider", "opencode-go", "--model", model]
         if read_only:
             cmd.extend(["--tools", "read,grep,find,ls"])
         cmd.extend(["--", prompt])
@@ -125,7 +125,7 @@ def run_worker(
 def cmd_doctor() -> int:
     found = find_workers()
     builder, reviewer = resolve_roles(found)
-    key_status = "set" if os.environ.get("DEEPSEEK_API_KEY") else "missing"
+    key_status = "set" if os.environ.get("OPENCODE_API_KEY") else "missing"
 
     for name in WORKERS:
         path = found[name]
@@ -134,7 +134,7 @@ def cmd_doctor() -> int:
         else:
             print(f"{name}: missing")
 
-    print(f"DEEPSEEK_API_KEY: {key_status}")
+    print(f"OPENCODE_API_KEY (for pi): {key_status}")
     print(f"model: {get_model()}")
     print(f"builder: {builder or 'none'}")
     print(f"reviewer: {reviewer or 'none'}")
@@ -203,7 +203,7 @@ def cmd_decide(mode: str, question: str, target_dir: str, timeout: int) -> int:
 
     round1_outputs: dict[str, str] = {}
     for letter, agent in letter_to_agent.items():
-        rc, out = run_worker(agent, round1_prompt, target_dir, timeout)
+        rc, out = run_worker(agent, round1_prompt, target_dir, timeout, read_only=(agent == "pi"))
         if rc == 124:
             return 124
         round1_outputs[letter] = out
@@ -226,7 +226,7 @@ def cmd_decide(mode: str, question: str, target_dir: str, timeout: int) -> int:
                 "Do not edit files. Answer directly in markdown.\n\n"
                 f"{others_block}"
             )
-            rc, out = run_worker(agent, round2_prompt, target_dir, timeout)
+            rc, out = run_worker(agent, round2_prompt, target_dir, timeout, read_only=(agent == "pi"))
             if rc == 124:
                 return 124
             (round2_dir / f"Perspective-{letter}.md").write_text(out, encoding="utf-8")
