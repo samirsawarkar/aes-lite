@@ -264,13 +264,23 @@ class TestAesLite(unittest.TestCase):
             self.assertEqual(rc, 0)
             output = buf.getvalue()
             self.assertNotIn(sentinel, output)
-            self.assertIn("OPENCODE_API_KEY (for pi): set", output)
+            self.assertIn("OPENCODE_API_KEY (opencode + pi): set", output)
+            self.assertNotIn("Set it: export OPENCODE_API_KEY=", output)
             self.assertNotIn("DEEPSEEK_API_KEY", output)
             self.assertIn("pi: found (/usr/local/bin/pi)", output)
             self.assertIn("agy: missing", output)
             self.assertIn("opencode: missing", output)
             self.assertIn("model: deepseek-custom", output)
             self.assertIn("No worker found: the CTO does the work itself.", output)
+
+        with patch.dict(os.environ, {}, clear=True), patch("shutil.which", return_value=None):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = aes_lite.main(["doctor"])
+            self.assertEqual(rc, 0)
+            output = buf.getvalue()
+            self.assertIn("OPENCODE_API_KEY (opencode + pi): missing", output)
+            self.assertIn("Set it: export OPENCODE_API_KEY=<key from your admin>", output)
 
 
 if __name__ == "__main__":

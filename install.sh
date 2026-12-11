@@ -53,11 +53,40 @@ if [ "$found_host" -eq 0 ]; then
   echo "no Claude Code or Codex found"
 fi
 
+if [ -z "${OPENCODE_API_KEY:-}" ] && [ -t 0 ]; then
+  printf '%s' "Paste the OpenCode API key you were given (Enter to skip): "
+  api_key=""
+  IFS= read -rs api_key || true
+  echo ""
+  if [ -n "$api_key" ]; then
+    case "${SHELL:-}" in
+      *zsh) profile="$HOME/.zshrc" ;;
+      *) profile="$HOME/.bashrc" ;;
+    esac
+    if [ -f "$profile" ] && grep -q '^export OPENCODE_API_KEY=' "$profile"; then
+      echo "OPENCODE_API_KEY already in $profile, not changed"
+    else
+      if [ -s "$profile" ] && [ -n "$(tail -c 1 "$profile" 2>/dev/null || true)" ]; then
+        printf '\n' >> "$profile"
+      fi
+      printf "export OPENCODE_API_KEY='%s'\n" "$api_key" >> "$profile"
+      echo "Saved key to $profile. Open a new terminal or run: source $profile"
+    fi
+  fi
+fi
+
+if ! command -v opencode >/dev/null 2>&1; then
+  echo "Missing opencode: npm install -g opencode-ai"
+fi
+if ! command -v pi >/dev/null 2>&1; then
+  echo "Missing pi: npm install -g @earendil-works/pi-coding-agent"
+fi
+
 cat <<'EOF'
 
 Next steps:
-1. Install opencode and run `opencode auth login` (OpenCode Go).
-2. Install pi and add `export OPENCODE_API_KEY=...` to your shell profile.
-3. Optionally install agy (Antigravity CLI).
-4. Verify your setup with: aes-lite doctor
+1. Install any missing workers shown above (agy is optional).
+2. Make sure OPENCODE_API_KEY is set (one key powers both opencode and pi).
+3. Run: aes-lite doctor
+4. In Claude Code or Codex, type: /aes-lite <goal>
 EOF

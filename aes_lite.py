@@ -134,7 +134,9 @@ def cmd_doctor() -> int:
         else:
             print(f"{name}: missing")
 
-    print(f"OPENCODE_API_KEY (for pi): {key_status}")
+    print(f"OPENCODE_API_KEY (opencode + pi): {key_status}")
+    if key_status == "missing":
+        print("Set it: export OPENCODE_API_KEY=<key from your admin>")
     print(f"model: {get_model()}")
     print(f"builder: {builder or 'none'}")
     print(f"reviewer: {reviewer or 'none'}")

@@ -7,6 +7,7 @@ description: Run a small AI team. You (Claude Code or Codex) are the CTO; CLI wo
 
 - **Roles**: CEO = the human (goals, approvals). CTO = you: plan, split into steps, delegate, verify quality. Do as little hands-on coding as possible; you own the quality of the result. Workers: builder = `agy` if installed, else `opencode`; reviewer = `pi` (else `opencode`). Run `aes-lite doctor` to see who is available.
 - **Missing CLI**: If `aes-lite` is not on `PATH`, tell the user to run the install command from `README.md`.
+- **Missing API key**: If `aes-lite doctor` shows `OPENCODE_API_KEY` missing, tell the user to set it (or rerun `install.sh`) before delegating.
 - **No workers**: If `aes-lite doctor` says no worker is found, write the code yourself, following the exact same plan/verify/commit loop.
 
 ## Workflow

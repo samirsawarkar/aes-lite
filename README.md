@@ -16,7 +16,7 @@ Minimal CTO + CLI-worker AI-team launcher and skill pack. You (Claude Code or Co
 - Python 3.10+ (stdlib only)
 - `git`
 - Claude Code or Codex
-- OpenCode Go subscription
+- An OpenCode Go API key (from your admin)
 
 ## Install & Update
 
@@ -32,11 +32,13 @@ git -C ~/.aes-lite pull
 
 ## Worker Setup
 
-- **opencode**: install `opencode` and run `opencode auth login` (select OpenCode Go).
-- **pi**: install `pi` and set `OPENCODE_API_KEY` in your shell profile (`export OPENCODE_API_KEY=...`).
+One key: your admin gives you an OpenCode Go API key. `install.sh` asks for it and saves it, or set `export OPENCODE_API_KEY=...` yourself. Both `opencode` and `pi` use it; no login needed.
+
+- **opencode**: `npm install -g opencode-ai`
+- **pi**: `npm install -g @earendil-works/pi-coding-agent`
 - **agy** (optional): install Antigravity CLI if using it as primary builder.
 
-> Never commit your API key. Keep `OPENCODE_API_KEY` in your shell environment only.
+> The key is shared with you; don't post or commit it. Keep `OPENCODE_API_KEY` in your shell environment only.
 
 ## Usage
 
